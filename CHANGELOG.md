@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-02
+
+### Fixed
+
+- The middleware fails open: when it can't read the maintenance state, such as before the
+  package's migrations ran or while the database is down, it lets requests through and logs a
+  warning (at most once a minute), instead of failing every request of the site with a 500.
+- While the application is down, a bypass check that fails counts as no bypass and the request
+  gets the 503 page instead of a 500. A failing `MaintenanceBypassGranted` listener or a failure
+  to record a token's use no longer stops a request that may pass.
+- The 503 response reads the cached settings row instead of querying the database again.
+- Rolling back the token-hashing migration no longer fails when the tokens table is gone.
+
+### Added
+
+- `MaintenanceManager::setting()`: the cached settings row.
+
 ## [2.0.0] - 2026-12-02
 
 See "Upgrading from 1.x" in the README.

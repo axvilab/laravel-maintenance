@@ -35,6 +35,10 @@ return new class extends Migration
     {
         $table = config('maintenance.tables.tokens', 'maintenance_tokens');
 
+        if (! Schema::connection($this->getConnection())->hasTable($table)) {
+            return;
+        }
+
         DB::connection($this->getConnection())->table($table)->delete();
 
         Schema::connection($this->getConnection())->table($table, function (Blueprint $table) {

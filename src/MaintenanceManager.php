@@ -231,6 +231,14 @@ class MaintenanceManager
     /**
      * Get cached setting or fetch from DB.
      */
+    /**
+     * The settings row, cached like the state isDown() reads.
+     */
+    public function setting(): MaintenanceSetting
+    {
+        return $this->cachedSetting();
+    }
+
     protected function cachedSetting(): MaintenanceSetting
     {
         if (! config('maintenance.cache.enabled', true)) {

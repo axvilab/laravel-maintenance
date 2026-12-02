@@ -312,6 +312,16 @@ This package replaces Laravel's built-in `PreventRequestsDuringMaintenance` midd
 
 All state is stored in the database, so maintenance mode works consistently across multiple application servers. Lookups are cached to minimize performance impact.
 
+### Failing open
+
+The middleware runs on every request of the site, so it doesn't let its own trouble take the site
+down. When it can't read the maintenance state, such as before its migrations ran or while the
+database is down, it lets the request through and logs a warning, at most once a minute.
+
+Once it knows the application is down, a bypass check that fails, such as reading the IP
+whitelist, counts as no bypass: the request gets the 503 page. A failing event listener or a
+failure to record a token's use doesn't stop a request that may pass.
+
 ## Testing
 
 ```bash
