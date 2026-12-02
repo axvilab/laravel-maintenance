@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-02
+
+See "Upgrading from 1.x" in the README.
+
+### Changed
+
+- Bypass tokens are stored as SHA-256 hashes in a `token_hash` column. A new migration renames
+  `token` and hashes the tokens 1.x stored; run `php artisan migrate`.
+- The bypass cookie holds the token's hash, encrypted with the application key, instead of the
+  token. Cookies issued by 1.x stop working.
+- `maintenance:token add` prints a new token's value once; `maintenance:token list`,
+  `maintenance:status` and `getStatus()` no longer show values.
+- `MaintenanceBypassGranted::$value` is the token's name for cookie, header and URL bypasses.
+- The bypass URL works only while the application is down.
+
+### Added
+
+- `MaintenanceToken::hash()` and `MaintenanceManager::tokenNameForHash()`.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

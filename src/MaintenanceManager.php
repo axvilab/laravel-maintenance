@@ -121,13 +121,14 @@ class MaintenanceManager
     }
 
     /**
-     * Add or update a named bypass token.
+     * Add or update a named bypass token. Only the token's SHA-256 hash is stored, so the value
+     * can't be read back later.
      */
     public function addToken(string $name, string $token, ?Carbon $expiresAt = null): void
     {
         MaintenanceToken::updateOrCreate(
             ['name' => $name],
-            ['token' => $token, 'expires_at' => $expiresAt]
+            ['token_hash' => MaintenanceToken::hash($token), 'expires_at' => $expiresAt]
         );
 
         $this->flushCache();
@@ -152,15 +153,23 @@ class MaintenanceManager
      */
     public function tokenName(string $token): ?string
     {
+        return $this->tokenNameForHash(MaintenanceToken::hash($token));
+    }
+
+    /**
+     * The name of the token with this SHA-256 hash, if it exists and hasn't expired (cached).
+     */
+    public function tokenNameForHash(string $hash): ?string
+    {
         $tokens = $this->remember(self::CACHE_KEY_TOKENS, fn () => MaintenanceToken::active()
-            ->get(['name', 'token', 'expires_at'])
-            ->mapWithKeys(fn ($row) => [$row->token => [
+            ->get(['name', 'token_hash', 'expires_at'])
+            ->mapWithKeys(fn ($row) => [$row->token_hash => [
                 'name' => $row->name,
                 'expires_at' => $row->expires_at?->getTimestamp(),
             ]])
             ->all());
 
-        $match = $tokens[$token] ?? null;
+        $match = $tokens[$hash] ?? null;
 
         if ($match === null || ! $this->isUnexpired($match['expires_at'])) {
             return null;
@@ -170,17 +179,18 @@ class MaintenanceManager
     }
 
     /**
-     * Record that a token let a request through. With the cache on, this writes at most once a
-     * minute per token, so a busy client doesn't write to the database on every request.
+     * Record that the token with this SHA-256 hash let a request through. With the cache on,
+     * this writes at most once a minute per token, so a busy client doesn't write to the
+     * database on every request.
      */
-    public function markTokenUsed(string $token): void
+    public function markTokenUsed(string $hash): void
     {
         if (config('maintenance.cache.enabled', true)
-            && ! $this->cacheStore()->add('maintenance:used:'.sha1($token), true, self::MARK_USED_EVERY)) {
+            && ! $this->cacheStore()->add('maintenance:used:'.$hash, true, self::MARK_USED_EVERY)) {
             return;
         }
 
-        MaintenanceToken::where('token', $token)->update(['last_used_at' => Carbon::now()]);
+        MaintenanceToken::where('token_hash', $hash)->update(['last_used_at' => Carbon::now()]);
     }
 
     /**
@@ -190,7 +200,7 @@ class MaintenanceManager
     {
         $setting = MaintenanceSetting::current();
         $ips = MaintenanceIp::active()->get(['ip', 'label', 'expires_at']);
-        $tokens = MaintenanceToken::active()->get(['name', 'token', 'expires_at', 'last_used_at']);
+        $tokens = MaintenanceToken::active()->get(['name', 'expires_at', 'last_used_at']);
 
         return [
             'is_active' => $setting->is_active,

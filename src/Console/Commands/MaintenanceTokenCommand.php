@@ -45,6 +45,7 @@ class MaintenanceTokenCommand extends Command
 
         $this->components->info("Token <fg=green>{$name}</> added.");
         $this->line("  Token value: <fg=yellow>{$token}</>");
+        $this->components->warn('Only its hash is stored: copy the value now, it can\'t be shown again.');
 
         return self::SUCCESS;
     }
@@ -71,7 +72,7 @@ class MaintenanceTokenCommand extends Command
 
     protected function list(): int
     {
-        $tokens = MaintenanceToken::active()->get(['name', 'token', 'expires_at', 'last_used_at']);
+        $tokens = MaintenanceToken::active()->get(['name', 'expires_at', 'last_used_at']);
 
         if ($tokens->isEmpty()) {
             $this->components->info('No active tokens.');
@@ -80,10 +81,9 @@ class MaintenanceTokenCommand extends Command
         }
 
         $this->table(
-            ['Name', 'Token', 'Expires At', 'Last Used'],
+            ['Name', 'Expires At', 'Last Used'],
             $tokens->map(fn ($t) => [
                 $t->name,
-                $t->token,
                 $t->expires_at?->toDateTimeString() ?? '—',
                 $t->last_used_at?->toDateTimeString() ?? '—',
             ])->toArray()

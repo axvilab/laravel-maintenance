@@ -20,9 +20,13 @@ class MaintenanceToken extends Model
 
     protected $fillable = [
         'name',
-        'token',
+        'token_hash',
         'expires_at',
         'last_used_at',
+    ];
+
+    protected $hidden = [
+        'token_hash',
     ];
 
     protected $casts = [
@@ -46,7 +50,15 @@ class MaintenanceToken extends Model
      */
     public static function findByToken(string $token): ?static
     {
-        return static::active()->where('token', $token)->first();
+        return static::active()->where('token_hash', static::hash($token))->first();
+    }
+
+    /**
+     * The SHA-256 hash of a token, in hex, as the token_hash column stores it.
+     */
+    public static function hash(string $token): string
+    {
+        return hash('sha256', $token);
     }
 
     /**

@@ -9,6 +9,7 @@
 
 - IP address whitelisting with optional expiration
 - Multiple named bypass tokens (cookie for web, header for APIs, URL bypass)
+- Tokens stored as SHA-256 hashes; the bypass cookie holds neither the token nor its hash in the clear
 - Scheduled maintenance windows with auto-disable
 - Beautiful, customizable 503 page with countdown timer
 - Database-driven — works seamlessly across multiple servers
@@ -28,6 +29,27 @@
 
 Laravel 10 and 11 are no longer installable with Composer's default security policy;
 use version 1.0.x of this package for them.
+
+## Upgrading from 1.x
+
+2.0 stores bypass tokens as SHA-256 hashes. Run the new migration when you deploy:
+
+```bash
+php artisan migrate
+```
+
+It renames `maintenance_tokens.token` to `token_hash` and hashes the tokens you already have, so
+they keep working. What changes:
+
+- Bypass cookies issued by 1.x stop working: open the bypass URL again.
+- `maintenance:token list` and `maintenance:status` no longer show token values, and
+  `getStatus()['tokens']` has no `token` key. A new token's value is printed once, when you add
+  it.
+- `MaintenanceBypassGranted::$value` is the token's name for cookie, header and URL bypasses,
+  not the token.
+- The bypass URL works only while the application is down, and answers 404 otherwise.
+
+Rolling the migration back deletes the tokens, because hashes can't be turned back into tokens.
 
 ## Installation
 
@@ -165,11 +187,17 @@ php artisan maintenance:token revoke dev-token
 php artisan maintenance:token list
 ```
 
+Only a SHA-256 hash of each token is stored, so `add` prints the value once and nothing can show
+it again: copy it when you add it. `list` and `maintenance:status` show names, expiry and when
+each token was last used.
+
 ### Bypass methods
 
 **URL bypass (web)**
 
-Visit `https://yourapp.com/maintenance/{secret-token}` — sets a bypass cookie valid for 12 hours.
+While the application is down, visit `https://yourapp.com/maintenance/{secret-token}` — sets a bypass cookie valid for 12 hours. While it's up, the URL answers 404.
+
+The cookie holds the token's hash, encrypted with your `APP_KEY`, never the token itself. Revoking the token ends every cookie made from it.
 
 The route prefix is configurable via `bypass_route.prefix` in the config. You can also disable URL bypass entirely by setting `bypass_route.enabled` to `false`.
 
@@ -262,7 +290,7 @@ Maintenance::flushCache();
 |-----------------------------|----------------------------------------------------------|
 | `MaintenanceModeEnabled`    | `string $message`, `?string $endsAt`                     |
 | `MaintenanceModeDisabled`   | —                                                        |
-| `MaintenanceBypassGranted`  | `string $type` (ip/cookie/header/url), `string $value`   |
+| `MaintenanceBypassGranted`  | `string $type` (ip/cookie/header/url), `string $value`: the IP, or the token's name |
 
 ```php
 use Axvi\Maintenance\Events\MaintenanceModeEnabled;

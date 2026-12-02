@@ -6,6 +6,8 @@ use Axvi\Maintenance\Models\MaintenanceIp;
 use Axvi\Maintenance\Models\MaintenanceSetting;
 use Axvi\Maintenance\Models\MaintenanceToken;
 use Axvi\Maintenance\Tests\TestCase;
+use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 class CommandsTest extends TestCase
 {
@@ -90,14 +92,37 @@ class CommandsTest extends TestCase
 
     public function test_token_add_auto_generates_uuid(): void
     {
+        $uuid = '9b2f6c1e-3d4a-4f5b-8c7d-0e1f2a3b4c5d';
+        Str::createUuidsUsing(fn () => Uuid::fromString($uuid));
+
         $this->artisan('maintenance:token', [
             'action' => 'add',
             'name' => 'auto',
-        ])->assertSuccessful();
+        ])
+            ->expectsOutputToContain($uuid)
+            ->expectsOutputToContain("can't be shown again")
+            ->assertSuccessful();
 
-        $token = MaintenanceToken::where('name', 'auto')->first();
+        Str::createUuidsNormally();
+
+        $token = MaintenanceToken::findByToken($uuid);
         $this->assertNotNull($token);
-        $this->assertNotEmpty($token->token);
+        $this->assertSame('auto', $token->name);
+        $this->assertSame(hash('sha256', $uuid), $token->token_hash);
+    }
+
+    public function test_token_list_and_status_show_no_values(): void
+    {
+        $this->artisan('maintenance:token', ['action' => 'add', 'name' => 'dev', 'token' => 'abc-123']);
+
+        $this->artisan('maintenance:token', ['action' => 'list'])
+            ->expectsOutputToContain('dev')
+            ->doesntExpectOutputToContain('abc-123')
+            ->assertSuccessful();
+
+        $this->artisan('maintenance:status')
+            ->doesntExpectOutputToContain('abc-123')
+            ->assertSuccessful();
     }
 
     public function test_token_add_without_name_fails(): void

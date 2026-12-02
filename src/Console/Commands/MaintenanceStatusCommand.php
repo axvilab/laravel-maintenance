@@ -42,10 +42,9 @@ class MaintenanceStatusCommand extends Command
             $this->newLine();
             $this->line('<fg=cyan>Bypass Tokens:</>');
             $this->table(
-                ['Name', 'Token', 'Expires At', 'Last Used'],
+                ['Name', 'Expires At', 'Last Used'],
                 array_map(fn ($t) => [
                     $t['name'],
-                    $t['token'],
                     $t['expires_at'] ?? '—',
                     $t['last_used_at'] ?? '—',
                 ], $status['tokens'])

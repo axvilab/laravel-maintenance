@@ -2,10 +2,14 @@
 
 namespace Axvi\Maintenance\Tests\Feature;
 
+use Axvi\Maintenance\Events\MaintenanceBypassGranted;
 use Axvi\Maintenance\Http\Middleware\CheckMaintenanceMode;
 use Axvi\Maintenance\MaintenanceManager;
 use Axvi\Maintenance\Models\MaintenanceToken;
 use Axvi\Maintenance\Tests\TestCase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Event;
+use Symfony\Component\HttpFoundation\Cookie;
 
 class MiddlewareTest extends TestCase
 {
@@ -132,15 +136,67 @@ class MiddlewareTest extends TestCase
             ->assertStatus(503);
     }
 
-    public function test_cookie_token_bypasses_maintenance(): void
+    public function test_cookie_from_the_bypass_url_bypasses_maintenance(): void
     {
         $this->manager->enable();
         $this->manager->addToken('web', 'cookie-secret');
 
         $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
+        $cookie = $this->bypassCookie('cookie-secret');
 
-        $this->call('GET', '/test', [], [$cookieName => 'cookie-secret'])
+        $this->assertStringNotContainsString('cookie-secret', $cookie->getValue());
+        $this->assertStringNotContainsString(hash('sha256', 'cookie-secret'), $cookie->getValue());
+
+        $this->call('GET', '/test', [], [$cookieName => $cookie->getValue()])
             ->assertOk();
+
+        // The token itself in the cookie doesn't work, nor does a forged value.
+        $this->call('GET', '/test', [], [$cookieName => 'cookie-secret'])
+            ->assertStatus(503);
+        $this->call('GET', '/test', [], [$cookieName => Crypt::encrypt('cookie-secret')])
+            ->assertStatus(503);
+
+        $this->manager->revokeToken('web');
+
+        $this->call('GET', '/test', [], [$cookieName => $cookie->getValue()])
+            ->assertStatus(503);
+    }
+
+    public function test_bypass_url_is_not_served_while_up(): void
+    {
+        $this->manager->addToken('bypass', 'my-bypass-token');
+
+        $prefix = config('maintenance.bypass_route.prefix', 'maintenance');
+
+        $this->get("/{$prefix}/my-bypass-token")
+            ->assertNotFound()
+            ->assertCookieMissing(config('maintenance.middleware.cookie_name', 'laravel_maintenance'));
+    }
+
+    public function test_bypass_event_names_the_token_not_its_value(): void
+    {
+        Event::fake([MaintenanceBypassGranted::class]);
+        $this->manager->enable();
+        $this->manager->addToken('api', 'my-secret');
+
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertOk();
+
+        Event::assertDispatched(
+            MaintenanceBypassGranted::class,
+            fn ($event) => $event->type === 'header' && $event->value === 'api'
+        );
+    }
+
+    private function bypassCookie(string $token): Cookie
+    {
+        $prefix = config('maintenance.bypass_route.prefix', 'maintenance');
+        $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
+
+        $cookie = collect($this->get("/{$prefix}/{$token}")->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $cookieName);
+        $this->assertNotNull($cookie);
+
+        return $cookie;
     }
 
     public function test_bypass_route_sets_cookie_and_redirects(): void

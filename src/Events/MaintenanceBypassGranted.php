@@ -10,6 +10,6 @@ class MaintenanceBypassGranted
 
     public function __construct(
         public readonly string $type, // 'ip' | 'cookie' | 'header' | 'url'
-        public readonly string $value, // the IP or token used
+        public readonly string $value, // the IP, or the name of the token used
     ) {}
 }
