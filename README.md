@@ -203,7 +203,9 @@ Supports wildcards via Laravel's `Request::is()`.
 
 ### Caching
 
-By default, the package caches the maintenance state and IP whitelist to avoid database queries on every HTTP request. The cache is automatically invalidated when you enable/disable maintenance or modify the IP whitelist.
+By default, the package caches the maintenance state, the IP whitelist, and the bypass tokens to avoid database queries on every HTTP request. The cache is automatically invalidated when you enable/disable maintenance or change IPs or tokens, and expiry dates are checked on every request, also for cached entries.
+
+A token's `last_used_at` is written at most once a minute while the cache is on, so a busy client doesn't write to the database on every request.
 
 To disable caching:
 

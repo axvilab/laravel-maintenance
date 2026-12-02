@@ -64,6 +64,66 @@ class MiddlewareTest extends TestCase
         $this->assertNotNull($token->last_used_at);
     }
 
+    public function test_revoked_token_stops_working_at_once(): void
+    {
+        $this->manager->enable();
+        $this->manager->addToken('api', 'my-secret');
+
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertOk();
+
+        $this->manager->revokeToken('api');
+
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertStatus(503);
+    }
+
+    public function test_cached_token_expires_on_time(): void
+    {
+        // Longer than the travel below, so the second request reads the cache.
+        config(['maintenance.cache.ttl' => 3600]);
+        $this->manager->enable();
+        $this->manager->addToken('temp', 'short-lived', now()->addMinutes(30));
+
+        $this->get('/test', ['X-Maintenance-Token' => 'short-lived'])->assertOk();
+
+        $this->travel(31)->minutes();
+
+        $this->get('/test', ['X-Maintenance-Token' => 'short-lived'])->assertStatus(503);
+    }
+
+    public function test_cached_ip_expires_on_time(): void
+    {
+        // Longer than the travel below, so the second request reads the cache.
+        config(['maintenance.cache.ttl' => 3600]);
+        $this->manager->enable(['ends_at' => now()->addDay()]);
+        $this->manager->addIp('127.0.0.1', null, now()->addMinutes(30));
+
+        $this->get('/test')->assertOk();
+
+        $this->travel(31)->minutes();
+
+        $this->get('/test')->assertStatus(503);
+    }
+
+    public function test_token_is_marked_used_once_a_minute(): void
+    {
+        $this->freezeSecond();
+        $this->manager->enable();
+        $this->manager->addToken('api', 'my-secret');
+        $lastUsed = fn () => MaintenanceToken::where('name', 'api')->value('last_used_at');
+
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertOk();
+        $first = $lastUsed();
+        $this->assertNotNull($first);
+
+        $this->travel(30)->seconds();
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertOk();
+        $this->assertEquals($first, $lastUsed());
+
+        $this->travel(31)->seconds();
+        $this->get('/test', ['X-Maintenance-Token' => 'my-secret'])->assertOk();
+        $this->assertNotEquals($first, $lastUsed());
+    }
+
     public function test_invalid_header_token_gets_503(): void
     {
         $this->manager->enable();

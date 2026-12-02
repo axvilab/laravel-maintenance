@@ -5,7 +5,6 @@ namespace Axvi\Maintenance\Http\Middleware;
 use Axvi\Maintenance\Events\MaintenanceBypassGranted;
 use Axvi\Maintenance\MaintenanceManager;
 use Axvi\Maintenance\Models\MaintenanceSetting;
-use Axvi\Maintenance\Models\MaintenanceToken;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,27 +43,19 @@ class CheckMaintenanceMode
         // 2. Bypass cookie check
         $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
         $cookieValue = $request->cookie($cookieName);
-        if ($cookieValue) {
-            $token = MaintenanceToken::findByToken($cookieValue);
-            if ($token) {
-                $token->markUsed();
-                event(new MaintenanceBypassGranted('cookie', $cookieValue));
+        if (is_string($cookieValue) && $cookieValue !== '' && $this->allowToken($cookieValue)) {
+            event(new MaintenanceBypassGranted('cookie', $cookieValue));
 
-                return $next($request);
-            }
+            return $next($request);
         }
 
         // 3. Header check (for APIs / headless apps)
         $headerName = config('maintenance.middleware.header_name', 'X-Maintenance-Token');
         $headerValue = $request->header($headerName);
-        if ($headerValue) {
-            $token = MaintenanceToken::findByToken($headerValue);
-            if ($token) {
-                $token->markUsed();
-                event(new MaintenanceBypassGranted('header', $headerValue));
+        if (is_string($headerValue) && $headerValue !== '' && $this->allowToken($headerValue)) {
+            event(new MaintenanceBypassGranted('header', $headerValue));
 
-                return $next($request);
-            }
+            return $next($request);
         }
 
         // 4. Return 503 response
@@ -77,13 +68,10 @@ class CheckMaintenanceMode
      */
     public function handleBypassRoute(Request $request, string $token): Response
     {
-        $record = MaintenanceToken::findByToken($token);
-
-        if (! $record) {
+        if (! $this->allowToken($token)) {
             abort(404);
         }
 
-        $record->markUsed();
         event(new MaintenanceBypassGranted('url', $token));
 
         $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
@@ -93,6 +81,20 @@ class CheckMaintenanceMode
         return redirect('/')->withCookie(
             cookie($cookieName, $token, $cookieLifetime, '/', null, true, true, false, $cookieSameSite)
         );
+    }
+
+    /**
+     * Whether a token exists and hasn't expired. A valid token is marked as used.
+     */
+    protected function allowToken(string $token): bool
+    {
+        if ($this->manager->tokenName($token) === null) {
+            return false;
+        }
+
+        $this->manager->markTokenUsed($token);
+
+        return true;
     }
 
     protected function isExcludedPath(Request $request): bool

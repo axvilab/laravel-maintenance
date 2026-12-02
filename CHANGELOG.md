@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- Bypass tokens are cached like the IP whitelist, so a request with a token doesn't query the
+  database. Adding or revoking a token forgets the cache at once.
+- `MaintenanceManager::tokenName()` and `MaintenanceManager::markTokenUsed()`.
+
+### Changed
+
+- A token's `last_used_at` is written at most once a minute while the cache is on, instead of on
+  every request.
+
+### Fixed
+
+- A cached IP or token stayed valid until the cache expired, even after its `expires_at` had
+  passed. Expiry is now checked on every request.
+
 ## [1.1.1] - 2026-12-02
 
 ### Fixed
