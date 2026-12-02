@@ -97,7 +97,7 @@ return [
     // Middleware settings
     'middleware' => [
         'cookie_name'      => 'laravel_maintenance',
-        'cookie_lifetime'  => 43200, // minutes (12 hours)
+        'cookie_lifetime'  => 720,   // minutes (12 hours)
         'header_name'      => 'X-Maintenance-Token',
         'cookie_same_site' => 'lax',
     ],

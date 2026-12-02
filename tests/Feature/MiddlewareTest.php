@@ -113,6 +113,23 @@ class MiddlewareTest extends TestCase
         $this->assertSame('lax', $cookie->getSameSite());
     }
 
+    public function test_bypass_cookie_lives_twelve_hours(): void
+    {
+        $this->manager->enable();
+        $this->manager->addToken('bypass', 'my-bypass-token');
+
+        $prefix = config('maintenance.bypass_route.prefix', 'maintenance');
+        $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
+
+        $response = $this->get("/{$prefix}/my-bypass-token");
+
+        $cookie = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $cookieName);
+
+        $this->assertNotNull($cookie);
+        $this->assertEqualsWithDelta(12 * 60 * 60, $cookie->getMaxAge(), 5);
+    }
+
     public function test_bypass_cookie_same_site_is_configurable(): void
     {
         config(['maintenance.middleware.cookie_same_site' => 'strict']);

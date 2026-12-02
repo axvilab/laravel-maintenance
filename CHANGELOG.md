@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-02
+
+### Fixed
+
+- The bypass cookie lived 30 days instead of the documented 12 hours: `cookie_lifetime` is in
+  minutes, and its default was `43200`. The default is now `720`. If you published the config,
+  change the value there too.
+
 ## [1.1.0] - 2026-11-16
 
 ### Added

@@ -87,7 +87,7 @@ class CheckMaintenanceMode
         event(new MaintenanceBypassGranted('url', $token));
 
         $cookieName = config('maintenance.middleware.cookie_name', 'laravel_maintenance');
-        $cookieLifetime = config('maintenance.middleware.cookie_lifetime', 43200);
+        $cookieLifetime = config('maintenance.middleware.cookie_lifetime', 720);
         $cookieSameSite = config('maintenance.middleware.cookie_same_site', 'lax');
 
         return redirect('/')->withCookie(
