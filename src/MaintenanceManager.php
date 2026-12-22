@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class MaintenanceManager
 {
-    protected const CACHE_KEY_SETTING = 'maintenance:setting';
+    protected const CACHE_KEY_SETTING = 'maintenance:setting:attributes';
 
     protected const CACHE_KEY_IPS = 'maintenance:ips';
 
@@ -229,9 +229,6 @@ class MaintenanceManager
     }
 
     /**
-     * Get cached setting or fetch from DB.
-     */
-    /**
      * The settings row, cached like the state isDown() reads.
      */
     public function setting(): MaintenanceSetting
@@ -241,16 +238,11 @@ class MaintenanceManager
 
     protected function cachedSetting(): MaintenanceSetting
     {
-        if (! config('maintenance.cache.enabled', true)) {
-            return MaintenanceSetting::current();
-        }
+        // Plain values, not the model: Laravel 13 applications don't unserialize objects from the
+        // cache unless `cache.serializable_classes` allows them.
+        $attributes = $this->remember(self::CACHE_KEY_SETTING, fn () => MaintenanceSetting::current()->getAttributes());
 
-        $ttl = config('maintenance.cache.ttl', 60);
-
-        /** @var MaintenanceSetting */
-        return $this->cacheStore()->remember(self::CACHE_KEY_SETTING, $ttl, function () {
-            return MaintenanceSetting::current();
-        });
+        return (new MaintenanceSetting)->newFromBuilder($attributes);
     }
 
     /**
