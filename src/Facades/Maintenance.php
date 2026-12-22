@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool revokeToken(string $name)
  * @method static array getStatus()
  * @method static void flushCache()
+ * @method static \Axvi\Maintenance\TenantMaintenance forTenant(string|int $tenant)
+ * @method static void resolveTenantUsing(callable $resolver)
+ * @method static \Axvi\Maintenance\TenantMaintenance|null currentTenant()
+ * @method static array downTenants()
  *
  * @see MaintenanceManager
  */

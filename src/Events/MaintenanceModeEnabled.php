@@ -11,5 +11,7 @@ class MaintenanceModeEnabled
     public function __construct(
         public readonly string $message = '',
         public readonly ?string $endsAt = null,
+        /** The tenant, or null for the whole application. */
+        public readonly ?string $tenant = null,
     ) {}
 }

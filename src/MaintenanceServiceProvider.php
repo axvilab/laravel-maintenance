@@ -9,6 +9,7 @@ use Axvi\Maintenance\Console\Commands\MaintenanceTokenCommand;
 use Axvi\Maintenance\Console\Commands\MaintenanceUpCommand;
 use Axvi\Maintenance\Http\Controllers\BypassController;
 use Axvi\Maintenance\Http\Middleware\CheckMaintenanceMode;
+use Axvi\Maintenance\Http\Middleware\CheckTenantMaintenanceMode;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Routing\Router;
@@ -74,6 +75,9 @@ class MaintenanceServiceProvider extends ServiceProvider
                 $kernel->prependMiddleware(CheckMaintenanceMode::class);
             }
         });
+
+        // For the routes of tenants: maintenance.tenant, after the middleware that finds the tenant
+        $this->app['router']->aliasMiddleware('maintenance.tenant', CheckTenantMaintenanceMode::class);
 
         // Register token bypass route (e.g. GET /maintenance/{token})
         $this->registerBypassRoute();

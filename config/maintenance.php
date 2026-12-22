@@ -21,6 +21,7 @@ return [
         'settings' => 'maintenance_settings',
         'ips' => 'maintenance_ips',
         'tokens' => 'maintenance_tokens',
+        'tenants' => 'maintenance_tenants',
     ],
 
     /*

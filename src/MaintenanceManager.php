@@ -6,7 +6,9 @@ use Axvi\Maintenance\Events\MaintenanceModeDisabled;
 use Axvi\Maintenance\Events\MaintenanceModeEnabled;
 use Axvi\Maintenance\Models\MaintenanceIp;
 use Axvi\Maintenance\Models\MaintenanceSetting;
+use Axvi\Maintenance\Models\MaintenanceTenant;
 use Axvi\Maintenance\Models\MaintenanceToken;
+use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -19,10 +21,57 @@ class MaintenanceManager
 
     protected const CACHE_KEY_TOKENS = 'maintenance:tokens';
 
+    protected const CACHE_KEY_TENANTS = 'maintenance:tenants';
+
     /**
      * How often a token's last_used_at is written while the cache is on, in seconds.
      */
     protected const MARK_USED_EVERY = 60;
+
+    /**
+     * @var (Closure(): (string|int|null))|null
+     */
+    protected ?Closure $tenantResolver = null;
+
+    /**
+     * Maintenance mode of one tenant, whatever the state of the others and of the application.
+     */
+    public function forTenant(string|int $tenant): TenantMaintenance
+    {
+        return new TenantMaintenance($this, (string) $tenant);
+    }
+
+    /**
+     * How to tell the tenant of the current request: its key, or null outside of any tenant.
+     *
+     * @param  callable(): (string|int|null)  $resolver
+     */
+    public function resolveTenantUsing(callable $resolver): void
+    {
+        $this->tenantResolver = $resolver(...);
+    }
+
+    /**
+     * Maintenance mode of the current request's tenant, or null outside of any tenant.
+     */
+    public function currentTenant(): ?TenantMaintenance
+    {
+        $tenant = $this->tenantResolver === null ? null : ($this->tenantResolver)();
+
+        return $tenant === null ? null : $this->forTenant($tenant);
+    }
+
+    /**
+     * The rows of the tenants that are down, by tenant (cached).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function downTenants(): array
+    {
+        return $this->remember(self::CACHE_KEY_TENANTS, fn () => MaintenanceTenant::all()
+            ->mapWithKeys(fn ($row) => [$row->tenant => $row->getAttributes()])
+            ->all());
+    }
 
     /**
      * Check if the application is currently in maintenance mode.
@@ -201,6 +250,11 @@ class MaintenanceManager
         $setting = MaintenanceSetting::current();
         $ips = MaintenanceIp::active()->get(['ip', 'label', 'expires_at']);
         $tokens = MaintenanceToken::active()->get(['name', 'expires_at', 'last_used_at']);
+        // Before the tenants' migration ran, the application's own status is still told
+        $row = new MaintenanceTenant;
+        $tenants = $row->getConnection()->getSchemaBuilder()->hasTable($row->getTable())
+            ? MaintenanceTenant::active()->orderBy('tenant')->get(['tenant', 'message', 'ends_at'])
+            : collect();
 
         return [
             'is_active' => $setting->is_active,
@@ -210,6 +264,7 @@ class MaintenanceManager
             'ends_at' => $setting->ends_at?->toDateTimeString(),
             'ips' => $ips->toArray(),
             'tokens' => $tokens->toArray(),
+            'tenants' => $tenants->toArray(),
         ];
     }
 
@@ -226,6 +281,7 @@ class MaintenanceManager
         $store->forget(self::CACHE_KEY_SETTING);
         $store->forget(self::CACHE_KEY_IPS);
         $store->forget(self::CACHE_KEY_TOKENS);
+        $store->forget(self::CACHE_KEY_TENANTS);
     }
 
     /**

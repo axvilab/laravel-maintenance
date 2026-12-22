@@ -25,6 +25,19 @@ class MaintenanceStatusCommand extends Command
             ['Ends At', $status['ends_at'] ?? '—'],
         ]);
 
+        if (! empty($status['tenants'])) {
+            $this->newLine();
+            $this->line('<fg=cyan>Tenants in maintenance:</>');
+            $this->table(
+                ['Tenant', 'Message', 'Ends At'],
+                array_map(fn ($t) => [
+                    $t['tenant'],
+                    $t['message'] ?? '—',
+                    $t['ends_at'] ?? '—',
+                ], $status['tenants'])
+            );
+        }
+
         if (! empty($status['ips'])) {
             $this->newLine();
             $this->line('<fg=cyan>Whitelisted IPs:</>');

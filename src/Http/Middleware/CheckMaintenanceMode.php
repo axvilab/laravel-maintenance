@@ -5,6 +5,7 @@ namespace Axvi\Maintenance\Http\Middleware;
 use Axvi\Maintenance\Events\MaintenanceBypassGranted;
 use Axvi\Maintenance\MaintenanceManager;
 use Axvi\Maintenance\Models\MaintenanceSetting;
+use Axvi\Maintenance\Models\MaintenanceTenant;
 use Axvi\Maintenance\Models\MaintenanceToken;
 use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -35,7 +36,7 @@ class CheckMaintenanceMode
     {
         // Not in maintenance, or the state can't be read: pass through
         try {
-            $down = $this->manager->isDown();
+            $down = $this->isDown();
         } catch (Throwable $e) {
             $this->warn("Can't read the maintenance state, so the request passes", $e);
 
@@ -94,7 +95,10 @@ class CheckMaintenanceMode
      */
     public function handleBypassRoute(Request $request, string $token): Response
     {
-        if (! $this->safely(fn () => $this->manager->isDown(), false)) {
+        // The route knows no tenant, so any tenant being down is enough: the cookie opens only what
+        // the token opens
+        if (! $this->safely(fn () => $this->manager->isDown(), false)
+            && ! $this->safely(fn () => $this->manager->downTenants() !== [], false)) {
             abort(404);
         }
 
@@ -213,6 +217,19 @@ class CheckMaintenanceMode
         return $payload['token_hash'];
     }
 
+    protected function isDown(): bool
+    {
+        return $this->manager->isDown();
+    }
+
+    /**
+     * What the 503 response tells.
+     */
+    protected function setting(): MaintenanceSetting|MaintenanceTenant|null
+    {
+        return $this->manager->setting();
+    }
+
     protected function isExcludedPath(Request $request): bool
     {
         $except = config('maintenance.except', []);
@@ -240,9 +257,9 @@ class CheckMaintenanceMode
     protected function buildMaintenanceResponse(Request $request): Response
     {
         $setting = $this->safely(
-            fn () => $this->manager->setting(),
-            new MaintenanceSetting(['retry_after' => 60]),
-        );
+            fn () => $this->setting(),
+            null,
+        ) ?? new MaintenanceSetting(['retry_after' => 60]);
 
         $retryAfter = $setting->retry_after ?? 60;
         $refresh = $setting->refresh;

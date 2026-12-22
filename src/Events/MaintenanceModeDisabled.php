@@ -8,5 +8,8 @@ class MaintenanceModeDisabled
 {
     use Dispatchable;
 
-    public function __construct() {}
+    public function __construct(
+        /** The tenant, or null for the whole application. */
+        public readonly ?string $tenant = null,
+    ) {}
 }
