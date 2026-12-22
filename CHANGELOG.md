@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-22
+
+Run `php artisan migrate`: there is a new `maintenance_tenants` table. Nothing changes for an
+application that doesn't use it.
+
+### Added
+
+- Maintenance mode for one tenant of a multi-tenant application: `Maintenance::forTenant()`,
+  `Maintenance::resolveTenantUsing()`, the `maintenance.tenant` middleware, and `--tenant` for
+  `maintenance:down` and `maintenance:up`. See "One tenant at a time" in the README.
+- `MaintenanceModeEnabled` and `MaintenanceModeDisabled` have `$tenant`, null for the whole application.
+- `maintenance:status` and `getStatus()` list the tenants that are down.
+
+### Changed
+
+- The bypass URL also works while only a tenant is down.
+
 ## [2.0.2] - 2026-12-22
 
 ### Fixed

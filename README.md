@@ -11,6 +11,7 @@
 - Multiple named bypass tokens (cookie for web, header for APIs, URL bypass)
 - Tokens stored as SHA-256 hashes; the bypass cookie holds neither the token nor its hash in the clear
 - Scheduled maintenance windows with auto-disable
+- One tenant at a time in a multi-tenant application, while the others stay up
 - Beautiful, customizable 503 page with countdown timer
 - Database-driven — works seamlessly across multiple servers
 - Built-in cache layer — avoids DB queries on every request
@@ -95,6 +96,7 @@ return [
         'settings' => 'maintenance_settings',
         'ips'      => 'maintenance_ips',
         'tokens'   => 'maintenance_tokens',
+        'tenants'  => 'maintenance_tenants',
     ],
 
     // Cache maintenance state to avoid DB queries on every request
@@ -215,6 +217,46 @@ X-Maintenance-Token: my-secret-token
 
 The header name is configurable via `middleware.header_name` in the config.
 
+### One tenant at a time
+
+In an application that serves many tenants, you can take one down while the others stay up. Say once
+how to tell the tenant of a request, in the `boot` method of a service provider:
+
+```php
+use Axvi\Maintenance\Facades\Maintenance;
+
+Maintenance::resolveTenantUsing(fn () => tenant('id'));             // stancl/tenancy
+Maintenance::resolveTenantUsing(fn () => Tenant::current()?->id);   // spatie/laravel-multitenancy
+```
+
+Then add the `maintenance.tenant` middleware to the tenants' routes, after the middleware that finds
+the tenant:
+
+```php
+Route::middleware([InitializeTenancyByDomain::class, 'maintenance.tenant'])->group(function () {
+    // ...
+});
+```
+
+```bash
+php artisan maintenance:down --tenant=acme --message="Moving your data" --ends-at="2027-01-01 03:00:00"
+php artisan maintenance:up --tenant=acme
+```
+
+```php
+Maintenance::forTenant('acme')->enable(['message' => 'Moving your data']);
+Maintenance::forTenant('acme')->isDown();
+Maintenance::forTenant('acme')->disable();
+```
+
+- `maintenance:down` without `--tenant` still takes the whole application down, all tenants with it.
+- The whitelisted IPs and the bypass tokens are the application's: they open every tenant. Don't give
+  a token to a tenant's own people. For the same reason `--allow` and `--secret` don't go with `--tenant`.
+- When each tenant has its own database, set `MAINTENANCE_DB_CONNECTION` to the central one, so that the
+  package's tables are read from there for every tenant.
+- When your tenancy package separates the cache by tenant too, a change made outside of the tenant
+  reaches it when its cached state expires: after `cache.ttl`, 60 seconds by default.
+
 ### Exclude paths
 
 Some URLs should always be accessible, even during maintenance. Add patterns to the `except` array:
@@ -288,9 +330,11 @@ Maintenance::flushCache();
 
 | Event                       | Properties                                               |
 |-----------------------------|----------------------------------------------------------|
-| `MaintenanceModeEnabled`    | `string $message`, `?string $endsAt`                     |
-| `MaintenanceModeDisabled`   | —                                                        |
+| `MaintenanceModeEnabled`    | `string $message`, `?string $endsAt`, `?string $tenant`  |
+| `MaintenanceModeDisabled`   | `?string $tenant`                                        |
 | `MaintenanceBypassGranted`  | `string $type` (ip/cookie/header/url), `string $value`: the IP, or the token's name |
+
+`$tenant` is null when the whole application goes down or comes back.
 
 ```php
 use Axvi\Maintenance\Events\MaintenanceModeEnabled;
