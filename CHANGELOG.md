@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-22
+
+### Fixed
+
+- Maintenance mode stays on in Laravel 13 applications whose `config/cache.php` has
+  `'serializable_classes' => false`, the default of a new one. The state was cached as a model,
+  which such an application can't read back, so only the first request got the 503 page and the
+  next ones passed. The cache now holds plain values.
+
 ## [2.0.1] - 2026-12-02
 
 ### Fixed
